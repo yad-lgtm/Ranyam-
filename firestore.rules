@@ -1,0 +1,122 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 12 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidChapterEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['label', 'title', 'detail'])
+        && entry.keys().hasOnly(['label', 'title', 'detail'])
+        && entry.label is string && entry.label.size() >= 1 && entry.label.size() <= 80
+        && entry.title is string && entry.title.size() >= 1 && entry.title.size() <= 100
+        && entry.detail is string && entry.detail.size() >= 1 && entry.detail.size() <= 400;
+    }
+
+    function isValidKeepsake(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'recipientName',
+          'senderName',
+          'unlockAt',
+          'message',
+          'quote',
+          'quoteAuthor',
+          'chapterOne',
+          'chapterTwo',
+          'chapterThree',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'recipientName',
+          'senderName',
+          'unlockAt',
+          'message',
+          'quote',
+          'quoteAuthor',
+          'chapterOne',
+          'chapterTwo',
+          'chapterThree',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 80
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && data.unlockAt is string && data.unlockAt.size() == 16 && data.unlockAt.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$')
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 4000
+        && data.quote is string && data.quote.size() >= 1 && data.quote.size() <= 500
+        && data.quoteAuthor is string && data.quoteAuthor.size() >= 1 && data.quoteAuthor.size() <= 100
+        && isValidChapterEntry(data.chapterOne)
+        && isValidChapterEntry(data.chapterTwo)
+        && isValidChapterEntry(data.chapterThree)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isKeepsakeEditAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'recipientName',
+        'senderName',
+        'unlockAt',
+        'message',
+        'quote',
+        'quoteAuthor',
+        'chapterOne',
+        'chapterTwo',
+        'chapterThree',
+        'updatedAt'
+      ]);
+    }
+
+    match /keepsakes/{keepsakeId} {
+      // Recipient shares access by exact unguessable keepsakeId; list queries remain owner-only.
+      allow get: if isValidId(keepsakeId);
+      allow list: if isEmailVerified() && existing().ownerId == request.auth.uid;
+
+      allow create: if isEmailVerified()
+        && isValidId(keepsakeId)
+        && isValidKeepsake(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isEmailVerified()
+        && isValidId(keepsakeId)
+        && isValidKeepsake(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isKeepsakeEditAction();
+
+      allow delete: if isEmailVerified()
+        && isValidId(keepsakeId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

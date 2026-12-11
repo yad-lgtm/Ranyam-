@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "ChapterEntry": {
+      "title": "ChapterEntry",
+      "description": "A milestone chapter summary shown on the opened anniversary letter.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Short chapter index and date label."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Chapter heading."
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Short memory or reflection for the chapter."
+        }
+      },
+      "required": ["label", "title", "detail"]
+    },
+    "Keepsake": {
+      "title": "Keepsake",
+      "description": "A private anniversary countdown and keepsake letter unlocked at a target date and time.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator who owns this keepsake."
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Her name or term of endearment."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Closing signature on the letter."
+        },
+        "unlockAt": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+          "description": "Local date and time (YYYY-MM-DDTHH:mm) when the letter unlocks."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Heartfelt anniversary letter body."
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Romantic pull quote displayed on the countdown and letter."
+        },
+        "quoteAuthor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Attribution for the romantic quote."
+        },
+        "chapterOne": {
+          "$ref": "#/entities/ChapterEntry",
+          "description": "First milestone chapter."
+        },
+        "chapterTwo": {
+          "$ref": "#/entities/ChapterEntry",
+          "description": "Second milestone chapter."
+        },
+        "chapterThree": {
+          "$ref": "#/entities/ChapterEntry",
+          "description": "Third milestone chapter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the keepsake was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the keepsake was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "recipientName",
+        "senderName",
+        "unlockAt",
+        "message",
+        "quote",
+        "quoteAuthor",
+        "chapterOne",
+        "chapterTwo",
+        "chapterThree",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/keepsakes/{keepsakeId}": {
+      "schema": {
+        "$ref": "#/entities/Keepsake"
+      },
+      "description": "Stores anniversary keepsake letters owned by authenticated creators and shareable by unguessable keepsake ID."
+    }
+  }
+}

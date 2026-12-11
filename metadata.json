@@ -1,0 +1,6 @@
+{
+  "name": "One Month of Us",
+  "description": "A private two-day anniversary countdown until December 13 and a romantic keepsake letter that opens when time arrives.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
