@@ -1,24 +1,16 @@
 import React, { useState } from 'react';
-import { Check, Copy, Lock, Printer } from 'lucide-react';
+import { Check, Copy, Printer } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { AnniversaryConfig, formatUnlockDisplay } from '../data/anniversaryContent';
 
 interface UnlockedLetterProps {
   config: AnniversaryConfig;
   targetDate: Date;
-  isPreviewMode: boolean;
-  isGiftMode: boolean;
-  onExitPreview: () => void;
-  onOpenCustomizer: () => void;
 }
 
 export const UnlockedLetter: React.FC<UnlockedLetterProps> = ({
   config,
   targetDate,
-  isPreviewMode,
-  isGiftMode,
-  onExitPreview,
-  onOpenCustomizer,
 }) => {
   const [imageFailed, setImageFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -51,36 +43,6 @@ export const UnlockedLetter: React.FC<UnlockedLetterProps> = ({
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
       className="mx-auto w-full max-w-6xl px-6 py-10 md:px-10 md:py-16"
     >
-      {isPreviewMode && !isGiftMode && (
-        <div className="no-print glass-surface mb-10 flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 text-xs text-stone-300">
-          <div className="flex items-center gap-2">
-            <span className="font-medium text-rose-300">Preview Mode</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              Viewing the unlocked keepsake early. Your girlfriend will see the countdown until{' '}
-              {formatUnlockDisplay(targetDate)}.
-            </span>
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={onOpenCustomizer}
-              className="font-medium text-[#FAF4EC] underline underline-offset-4 hover:text-rose-200 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Edit Message
-            </button>
-            <button
-              type="button"
-              onClick={onExitPreview}
-              className="inline-flex items-center gap-1.5 font-medium text-[#FAF4EC] underline underline-offset-4 hover:text-rose-200 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Return to Countdown</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       <section className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-14">
         <div className="flex flex-col justify-between lg:col-span-6">
           <div>

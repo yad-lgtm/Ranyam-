@@ -18,7 +18,6 @@ interface CustomizerDrawerProps {
   cloudStatusMessage: string | null;
   onChange: (next: AnniversaryConfig) => void;
   onClose: () => void;
-  onPreviewUnlocked: () => void;
   onSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onSaveToCloud: () => Promise<string | null>;
@@ -33,7 +32,6 @@ export const CustomizerDrawer: React.FC<CustomizerDrawerProps> = ({
   cloudStatusMessage,
   onChange,
   onClose,
-  onPreviewUnlocked,
   onSignIn,
   onSignOut,
   onSaveToCloud,
@@ -345,16 +343,6 @@ export const CustomizerDrawer: React.FC<CustomizerDrawerProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                onPreviewUnlocked();
-                onClose();
-              }}
-              className="inline-flex min-h-[40px] items-center border border-white/18 bg-white/[0.06] px-4 py-2 text-xs font-medium text-[#FAF4EC] transition-colors hover:border-white/35 hover:bg-white/[0.12] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Preview Opened Site
-            </button>
             <button
               type="button"
               disabled={isSavingCloud}

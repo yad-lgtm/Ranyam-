@@ -26,7 +26,6 @@ export default function App() {
   const [config, setConfig] = useState<AnniversaryConfig>(initialConfig);
   const [cloudId, setCloudId] = useState<string | null>(initialCloudId);
   const [now, setNow] = useState<Date>(() => new Date());
-  const [previewUnlocked, setPreviewUnlocked] = useState(false);
   const [customizerOpen, setCustomizerOpen] = useState(false);
 
   const [user, setUser] = useState<User | null>(null);
@@ -163,9 +162,6 @@ export default function App() {
   const targetDate = useMemo(() => parseLocalDateTime(config.unlockAt), [config.unlockAt]);
   const countdown = useMemo(() => getCountdownState(targetDate, now), [targetDate, now]);
 
-  const isSiteOpened = countdown.isUnlocked || (!isGiftMode && previewUnlocked);
-  const isPreviewOnly = !countdown.isUnlocked && !isGiftMode && previewUnlocked;
-
   return (
     <div className="min-h-screen text-[#F5EFE6] flex flex-col">
       <header className="no-print sticky top-0 z-30 border-b border-white/12 bg-[#161113]/72 backdrop-blur-xl">
@@ -227,15 +223,8 @@ export default function App() {
               </p>
             </div>
           </div>
-        ) : isSiteOpened ? (
-          <UnlockedLetter
-            config={config}
-            targetDate={targetDate}
-            isPreviewMode={isPreviewOnly}
-            isGiftMode={isGiftMode}
-            onExitPreview={() => setPreviewUnlocked(false)}
-            onOpenCustomizer={() => setCustomizerOpen(true)}
-          />
+        ) : countdown.isUnlocked ? (
+          <UnlockedLetter config={config} targetDate={targetDate} />
         ) : (
           <CountdownGate
             config={config}
@@ -243,7 +232,6 @@ export default function App() {
             targetDate={targetDate}
             isGiftMode={isGiftMode}
             onOpenCustomizer={() => setCustomizerOpen(true)}
-            onPreviewUnlocked={() => setPreviewUnlocked(true)}
           />
         )}
       </div>
@@ -273,7 +261,6 @@ export default function App() {
           cloudStatusMessage={cloudStatusMessage}
           onChange={setConfig}
           onClose={() => setCustomizerOpen(false)}
-          onPreviewUnlocked={() => setPreviewUnlocked(true)}
           onSignIn={handleSignIn}
           onSignOut={handleSignOut}
           onSaveToCloud={handleSaveToCloud}

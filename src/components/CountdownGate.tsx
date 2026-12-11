@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, ArrowRight } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import {
   AnniversaryConfig,
   CountdownState,
@@ -13,7 +13,6 @@ interface CountdownGateProps {
   targetDate: Date;
   isGiftMode: boolean;
   onOpenCustomizer: () => void;
-  onPreviewUnlocked: () => void;
 }
 
 function padTwo(value: number): string {
@@ -26,7 +25,6 @@ export const CountdownGate: React.FC<CountdownGateProps> = ({
   targetDate,
   isGiftMode,
   onOpenCustomizer,
-  onPreviewUnlocked,
 }) => {
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -101,14 +99,6 @@ export const CountdownGate: React.FC<CountdownGateProps> = ({
 
           {!isGiftMode && (
             <div className="mt-8 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={onPreviewUnlocked}
-                className="inline-flex min-h-[42px] items-center gap-2 bg-[#9F1239] px-5 py-2.5 text-sm font-medium text-[#FAF4EC] transition-colors duration-150 hover:bg-[#BE185D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <span>Preview Opened Letter</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
               <button
                 type="button"
                 onClick={onOpenCustomizer}
