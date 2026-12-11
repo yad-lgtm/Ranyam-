@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { User } from 'firebase/auth';
-import { Check, Cloud, Copy, LogIn, LogOut, RotateCcw, X } from 'lucide-react';
+import { Check, Cloud, Copy, LogIn, LogOut, RotateCcw, Save, X } from 'lucide-react';
 import {
   AnniversaryConfig,
   DEFAULT_CONFIG,
@@ -15,6 +15,7 @@ interface CustomizerDrawerProps {
   user: User | null;
   cloudId: string | null;
   isSavingCloud: boolean;
+  hasUnsavedChanges: boolean;
   cloudStatusMessage: string | null;
   onChange: (next: AnniversaryConfig) => void;
   onClose: () => void;
@@ -29,6 +30,7 @@ export const CustomizerDrawer: React.FC<CustomizerDrawerProps> = ({
   user,
   cloudId,
   isSavingCloud,
+  hasUnsavedChanges,
   cloudStatusMessage,
   onChange,
   onClose,
@@ -42,13 +44,8 @@ export const CustomizerDrawer: React.FC<CustomizerDrawerProps> = ({
   if (!isOpen) return null;
 
   const handleCopyShareLink = async () => {
-    let targetCloudId = cloudId;
-    if (user) {
-      const savedId = await onSaveToCloud();
-      if (savedId) {
-        targetCloudId = savedId;
-      }
-    }
+    const savedId = await onSaveToCloud();
+    const targetCloudId = savedId || cloudId;
     const shareUrl = buildGiftShareUrl(config, targetCloudId);
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -112,35 +109,34 @@ export const CustomizerDrawer: React.FC<CustomizerDrawerProps> = ({
                 {user ? (
                   <p className="mt-1 text-xs text-stone-400">
                     Signed in as <span className="text-stone-200">{user.email || user.displayName}</span>
-                    {cloudId ? ' · Synced' : ' · Not yet saved'}
+                    <span aria-hidden="true"> · </span>
+                    <span>
+                      {isSavingCloud
+                        ? 'Saving…'
+                        : hasUnsavedChanges
+                          ? 'Saving changes…'
+                          : cloudId
+                            ? 'Synced'
+                            : 'Ready to save'}
+                    </span>
                   </p>
                 ) : (
                   <p className="mt-1 text-xs text-stone-400">
-                    Sign in with Google to save in Firestore and generate a short share link.
+                    Sign in with Google so your edits automatically save to Firebase.
                   </p>
                 )}
               </div>
 
               {user ? (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isSavingCloud}
-                    onClick={() => void onSaveToCloud()}
-                    className="inline-flex min-h-[36px] items-center gap-1.5 bg-[#9F1239] px-3.5 py-1.5 text-xs font-medium text-[#FAF4EC] transition-colors hover:bg-[#BE185D] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <span>{isSavingCloud ? 'Saving...' : cloudId ? 'Update Cloud' : 'Save to Cloud'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void onSignOut()}
-                    aria-label="Sign out"
-                    className="inline-flex min-h-[36px] items-center gap-1 border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs text-stone-300 hover:border-white/30 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Sign out</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  aria-label="Sign out"
+                  className="inline-flex min-h-[36px] items-center gap-1 border border-white/15 bg-white/[0.05] px-3 py-1.5 text-xs text-stone-300 hover:border-white/30 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign out</span>
+                </button>
               ) : (
                 <button
                   type="button"
@@ -343,6 +339,15 @@ export const CustomizerDrawer: React.FC<CustomizerDrawerProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isSavingCloud}
+              onClick={() => void onSaveToCloud()}
+              className="inline-flex min-h-[40px] items-center gap-2 border border-white/18 bg-white/[0.06] px-4 py-2 text-xs font-medium text-[#FAF4EC] transition-colors hover:border-white/35 hover:bg-white/[0.12] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Save className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isSavingCloud ? 'Saving...' : user ? 'Save to Firebase' : 'Sign in & Save'}</span>
+            </button>
             <button
               type="button"
               disabled={isSavingCloud}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { SlidersHorizontal } from 'lucide-react';
 import {
@@ -13,6 +13,7 @@ import { auth, googleProvider } from './firebase';
 import {
   fetchKeepsakeById,
   fetchLatestUserKeepsake,
+  sanitizeConfigForFirestore,
   saveKeepsakeToCloud,
 } from './services/keepsakeService';
 import { CountdownGate } from './components/CountdownGate';
@@ -33,8 +34,16 @@ export default function App() {
   const [loadingCloudDoc, setLoadingCloudDoc] = useState<boolean>(Boolean(initialCloudId));
   const [cloudNotFound, setCloudNotFound] = useState(false);
   const [isSavingCloud, setIsSavingCloud] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [cloudStatusMessage, setCloudStatusMessage] = useState<string | null>(null);
   const [asyncError, setAsyncError] = useState<Error | null>(null);
+
+  const hasEditedLocallyRef = useRef(false);
+  const lastSavedPayloadRef = useRef<string | null>(null);
+  const configRef = useRef(config);
+  configRef.current = config;
+  const cloudIdRef = useRef(cloudId);
+  cloudIdRef.current = cloudId;
 
   if (asyncError) {
     throw asyncError;
@@ -55,6 +64,45 @@ export default function App() {
     return unsubscribe;
   }, []);
 
+  const persistConfigToCloud = useCallback(
+    async (targetUser: User, targetConfig: AnniversaryConfig, targetCloudId: string | null) => {
+      const sanitized = sanitizeConfigForFirestore(targetConfig);
+      const serialized = JSON.stringify(sanitized);
+
+      if (targetCloudId && lastSavedPayloadRef.current === serialized) {
+        setHasUnsavedChanges(false);
+        return targetCloudId;
+      }
+
+      setIsSavingCloud(true);
+      setCloudStatusMessage(null);
+      try {
+        const saved = await saveKeepsakeToCloud(targetUser.uid, targetCloudId, targetConfig);
+        lastSavedPayloadRef.current = JSON.stringify(sanitizeConfigForFirestore(saved.config));
+        setCloudId(saved.id);
+        cloudIdRef.current = saved.id;
+        setHasUnsavedChanges(false);
+
+        const nextUrl = new URL(window.location.href);
+        if (nextUrl.searchParams.get('id') !== saved.id) {
+          nextUrl.searchParams.set('id', saved.id);
+          window.history.replaceState({}, '', nextUrl.toString());
+        }
+        setCloudStatusMessage('Saved to Firebase.');
+        return saved.id;
+      } catch (error) {
+        setCloudStatusMessage(
+          'Could not save to Firebase right now. Please check your connection and try again.',
+        );
+        console.error(error);
+        return null;
+      } finally {
+        setIsSavingCloud(false);
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!initialCloudId) return;
     let active = true;
@@ -65,6 +113,8 @@ export default function App() {
         if (record) {
           setConfig(record.config);
           setCloudId(record.id);
+          lastSavedPayloadRef.current = JSON.stringify(sanitizeConfigForFirestore(record.config));
+          setHasUnsavedChanges(false);
           setCloudNotFound(false);
         } else {
           setCloudNotFound(true);
@@ -86,9 +136,21 @@ export default function App() {
     let active = true;
     fetchLatestUserKeepsake(user.uid)
       .then((record) => {
-        if (!active || !record) return;
-        setConfig(record.config);
-        setCloudId(record.id);
+        if (!active) return;
+        if (record) {
+          if (hasEditedLocallyRef.current) {
+            setCloudId(record.id);
+            cloudIdRef.current = record.id;
+            void persistConfigToCloud(user, configRef.current, record.id);
+          } else {
+            setConfig(record.config);
+            setCloudId(record.id);
+            lastSavedPayloadRef.current = JSON.stringify(sanitizeConfigForFirestore(record.config));
+            setHasUnsavedChanges(false);
+          }
+        } else if (hasEditedLocallyRef.current) {
+          void persistConfigToCloud(user, configRef.current, null);
+        }
       })
       .catch((err) => {
         if (active) setAsyncError(err instanceof Error ? err : new Error(String(err)));
@@ -96,7 +158,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [authReady, user, initialCloudId, isGiftMode]);
+  }, [authReady, user, initialCloudId, isGiftMode, persistConfigToCloud]);
 
   useEffect(() => {
     if (isGiftMode) return;
@@ -108,25 +170,45 @@ export default function App() {
   }, [config, isGiftMode]);
 
   useEffect(() => {
+    if (!user || isGiftMode || !hasUnsavedChanges) return;
+    const timeoutId = window.setTimeout(() => {
+      void persistConfigToCloud(user, configRef.current, cloudIdRef.current);
+    }, 1200);
+    return () => window.clearTimeout(timeoutId);
+  }, [user, isGiftMode, hasUnsavedChanges, config, persistConfigToCloud]);
+
+  useEffect(() => {
     if (!customizerOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (user && hasUnsavedChanges) {
+          void persistConfigToCloud(user, configRef.current, cloudIdRef.current);
+        }
         setCustomizerOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [customizerOpen]);
+  }, [customizerOpen, user, hasUnsavedChanges, persistConfigToCloud]);
 
-  const handleSignIn = async () => {
+  const handleConfigChange = useCallback((next: AnniversaryConfig) => {
+    hasEditedLocallyRef.current = true;
+    setHasUnsavedChanges(true);
+    setConfig(next);
+  }, []);
+
+  const handleSignIn = async (): Promise<User | null> => {
     setCloudStatusMessage(null);
     try {
-      await signInWithPopup(auth, googleProvider);
-      setCloudStatusMessage('Signed in. You can now save your keepsake to Firebase.');
+      const credential = await signInWithPopup(auth, googleProvider);
+      setUser(credential.user);
+      setCloudStatusMessage('Signed in to Firebase.');
+      return credential.user;
     } catch (error) {
       setCloudStatusMessage(
         error instanceof Error ? error.message : 'Google sign-in was cancelled or blocked.',
       );
+      return null;
     }
   };
 
@@ -136,27 +218,19 @@ export default function App() {
   };
 
   const handleSaveToCloud = async (): Promise<string | null> => {
-    if (!user) {
-      setCloudStatusMessage('Please sign in with Google first to save to Firebase.');
-      return null;
+    let activeUser = user;
+    if (!activeUser) {
+      activeUser = await handleSignIn();
+      if (!activeUser) return null;
     }
-    setIsSavingCloud(true);
-    setCloudStatusMessage(null);
-    try {
-      const saved = await saveKeepsakeToCloud(user.uid, cloudId, config);
-      setCloudId(saved.id);
-      setConfig(saved.config);
-      const nextUrl = new URL(window.location.href);
-      nextUrl.searchParams.set('id', saved.id);
-      window.history.replaceState({}, '', nextUrl.toString());
-      setCloudStatusMessage('Saved to Firebase Firestore.');
-      return saved.id;
-    } catch (error) {
-      setAsyncError(error instanceof Error ? error : new Error(String(error)));
-      return null;
-    } finally {
-      setIsSavingCloud(false);
+    return persistConfigToCloud(activeUser, configRef.current, cloudIdRef.current);
+  };
+
+  const handleCloseCustomizer = () => {
+    if (user && hasUnsavedChanges) {
+      void persistConfigToCloud(user, configRef.current, cloudIdRef.current);
     }
+    setCustomizerOpen(false);
   };
 
   const targetDate = useMemo(() => parseLocalDateTime(config.unlockAt), [config.unlockAt]);
@@ -258,10 +332,13 @@ export default function App() {
           user={user}
           cloudId={cloudId}
           isSavingCloud={isSavingCloud}
+          hasUnsavedChanges={hasUnsavedChanges}
           cloudStatusMessage={cloudStatusMessage}
-          onChange={setConfig}
-          onClose={() => setCustomizerOpen(false)}
-          onSignIn={handleSignIn}
+          onChange={handleConfigChange}
+          onClose={handleCloseCustomizer}
+          onSignIn={async () => {
+            await handleSignIn();
+          }}
           onSignOut={handleSignOut}
           onSaveToCloud={handleSaveToCloud}
         />
